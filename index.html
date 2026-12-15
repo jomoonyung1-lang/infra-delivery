@@ -776,12 +776,12 @@
         </div>
 
         <div class="action-stack">
-          <a id="smsBtn" class="btn-primary" href="sms:01024877699">
+          <button type="button" id="submitBtn" class="btn-primary">
             <span>📩</span>
-            <span>문자로 바로 문의 보내기</span>
-          </a>
+            <span id="submitLabel">문의 접수하기</span>
+          </button>
           <div class="btn-row">
-            <button type="button" id="copyBtn" class="btn-sub">📋 내용 복사하기</button>
+            <a id="smsBtn" class="btn-sub" href="sms:01024877699">💬 문자로 보내기</a>
             <a class="btn-sub" href="tel:010-2487-7699">📞 바로 전화하기</a>
           </div>
         </div>
@@ -863,8 +863,9 @@
   var fieldsStartup = document.getElementById("fieldsStartup");
   var fieldsMerchant = document.getElementById("fieldsMerchant");
   var previewText = document.getElementById("previewText");
+  var submitBtn = document.getElementById("submitBtn");
+  var submitLabel = document.getElementById("submitLabel");
   var smsBtn = document.getElementById("smsBtn");
-  var copyBtn = document.getElementById("copyBtn");
   var toast = document.getElementById("toast");
 
   var riderZone = "백석·불당·성정·두정";
@@ -1019,6 +1020,66 @@
     }
   });
 
+  submitBtn.addEventListener("click", function () {
+    if (!validateRequired()) return;
+    var name = (document.getElementById("fName").value || "").trim();
+    var phone = (document.getElementById("fPhone").value || "").trim();
+    var memo = (document.getElementById("fMemo").value || "").trim();
+    var typeLabel = currentTab === "rider" ? "기사 모집" : (currentTab === "startup" ? "창업 문의" : "가맹점 문의");
+
+    var payload = {
+      _subject: "[인프라 딜리버리] " + typeLabel + " - " + name,
+      _template: "table",
+      _captcha: "false",
+      문의유형: typeLabel,
+      성함: name,
+      연락처: phone
+    };
+
+    if (currentTab === "rider") {
+      payload.희망권역 = riderZone;
+      payload.이동수단 = document.getElementById("fBike").value;
+      payload.배달경력 = document.getElementById("fExp").value;
+    } else if (currentTab === "startup") {
+      payload.창업희망지역 = (document.getElementById("fStartArea").value || "").trim() || "-";
+      payload.배달물류경험 = document.getElementById("fStartExp").value;
+    } else {
+      payload.매장명 = (document.getElementById("fStore").value || "").trim();
+      payload.매장위치 = (document.getElementById("fStoreArea").value || "").trim() || "-";
+      payload.일예상건수 = document.getElementById("fDailyVol").value;
+    }
+    if (memo) payload.문의내용 = memo;
+
+    submitBtn.disabled = true;
+    submitLabel.textContent = "접수 중...";
+
+    fetch("https://formsubmit.co/ajax/jomoonyung1@gmail.com", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: JSON.stringify(payload)
+    })
+    .then(function (res) {
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      return res.json();
+    })
+    .then(function (data) {
+      showToast("✅ 문의가 정상 접수되었습니다! 담당자가 확인 후 빠르게 연락드릴게요.");
+      submitLabel.textContent = "접수 완료";
+      setTimeout(function () {
+        submitBtn.disabled = false;
+        submitLabel.textContent = "문의 접수하기";
+      }, 3000);
+    })
+    .catch(function () {
+      submitBtn.disabled = false;
+      submitLabel.textContent = "문의 접수하기";
+      showToast("일시적인 오류가 발생했습니다. 아래 [문자로 보내기] 또는 [바로 전화하기]를 이용해 주세요.", true);
+    });
+  });
+
   smsBtn.addEventListener("click", function (e) {
     if (!validateRequired()) {
       e.preventDefault();
@@ -1026,20 +1087,6 @@
     }
     updatePreview();
     showToast("문자 앱으로 연결합니다. 전송 버튼을 눌러 주세요.");
-  });
-
-  copyBtn.addEventListener("click", function () {
-    if (!validateRequired()) return;
-    var msg = buildMessage();
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(msg).then(function () {
-        showToast("문의 내용이 복사되었습니다. 카톡이나 문자로 붙여넣어 보내세요!");
-      }).catch(function () {
-        showToast("아래 미리보기 내용을 길게 눌러 복사해 주세요.", true);
-      });
-    } else {
-      showToast("아래 미리보기 내용을 길게 눌러 복사해 주세요.", true);
-    }
   });
 
   renderTab();
